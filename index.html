@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Zen Focus</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #1e1830;
+  --s1:       #2a2245;
+  --s2:       #352c58;
+  --b1:       #453a70;
+  --b2:       #5a4d8a;
+  --text:     #f2eeff;
+  --dim:      #9d94c0;
+  --a:        #c97df5;   /* violet */
+  --g:        #5dd68e;   /* green */
+  --p:        #f472b6;   /* pink */
+  --o:        #fb923c;   /* orange warn */
+  --err:      #f87171;
+  --r:        14px;
+  --t:        .2s ease;
+}
+
+html, body { height: 100%; }
+body {
+  background:
+    radial-gradient(ellipse 80% 55% at 0% 0%,   #3b1280 0%, transparent 60%),
+    radial-gradient(ellipse 60% 45% at 100% 100%, #0d5c38 0%, transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: Georgia, serif;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px 48px;
+}
+
+/* ── layout ── */
+header {
+  width: 100%; max-width: 560px;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 28px 0 32px;
+}
+.logo {
+  font-size: .95rem; letter-spacing: .2em; text-transform: uppercase;
+  background: linear-gradient(90deg, var(--a), var(--p));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.date-lbl { font-size: .78rem; color: var(--dim); }
+
+main { width: 100%; max-width: 560px; flex: 1; }
+
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ── buttons ── */
+.btn {
+  display: inline-block;
+  background: var(--s2); border: 1px solid var(--b1);
+  color: var(--text); font-family: inherit; font-size: 1rem;
+  padding: 13px 22px; border-radius: var(--r);
+  cursor: pointer; transition: background var(--t), border-color var(--t);
+  white-space: nowrap; line-height: 1;
+}
+.btn:hover { background: var(--b1); border-color: var(--b2); }
+.btn:disabled { opacity: .35; pointer-events: none; }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--a), var(--p));
+  border: none; color: #160a26;
+  font-size: 1.05rem; font-weight: bold;
+  padding: 15px 36px; border-radius: var(--r);
+  cursor: pointer; transition: filter var(--t), transform var(--t);
+  font-family: inherit; white-space: nowrap;
+}
+.btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: .35; pointer-events: none; transform: none; filter: none; }
+
+.btn-done {
+  background: linear-gradient(135deg, var(--g), #34c89a);
+  border: none; color: #02190e;
+  font-size: 1.1rem; font-weight: bold;
+  padding: 18px 60px; border-radius: 40px;
+  cursor: pointer; transition: filter var(--t), transform var(--t);
+  font-family: inherit;
+}
+.btn-done:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.btn-done:disabled { opacity: .35; pointer-events: none; transform: none; filter: none; }
+
+/* ── inputs ── */
+.txt {
+  background: var(--s1); border: 1px solid var(--b1);
+  color: var(--text); font-family: inherit; font-size: 1rem;
+  padding: 13px 16px; border-radius: var(--r); outline: none;
+  transition: border-color var(--t), box-shadow var(--t);
+}
+.txt::placeholder { color: var(--dim); }
+.txt:focus { border-color: var(--a); box-shadow: 0 0 0 3px rgba(201,125,245,.22); }
+
+/* ── planning screen ── */
+.ph { margin-bottom: 28px; }
+.ph h1 { font-size: 1.75rem; font-weight: normal; margin-bottom: 10px; }
+.ph p  { font-size: .9rem; color: var(--dim); line-height: 1.7; }
+
+.input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.input-row .txt { flex: 1; }
+
+.lock-note {
+  font-size: .76rem; color: var(--dim);
+  margin-bottom: 18px; padding-left: 2px;
+}
+
+.task-list { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+
+.ti {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: var(--r);
+  background: var(--s1); border: 1px solid var(--b1);
+  transition: border-color var(--t), background var(--t);
+  cursor: grab; user-select: none;
+}
+.ti:hover    { background: var(--s2); border-color: var(--b2); }
+.ti.dragging { opacity: .45; cursor: grabbing; }
+.ti.over     { border-color: var(--a); background: var(--s2); }
+
+.ti-handle { color: var(--b2); font-size: 1rem; flex-shrink: 0; cursor: grab; }
+.ti-num    { font-size: .75rem; color: var(--dim); min-width: 18px; text-align: right; flex-shrink: 0; }
+.ti-text   { flex: 1; font-size: 1rem; line-height: 1.4; cursor: text; }
+
+.ti-edit-input {
+  flex: 1; background: transparent; border: none;
+  border-bottom: 1px solid var(--a);
+  color: var(--text); font-family: inherit; font-size: 1rem;
+  outline: none; padding: 0;
+}
+
+.ti-badge {
+  font-size: .68rem; padding: 2px 8px; border-radius: 20px;
+  white-space: nowrap; flex-shrink: 0;
+}
+.ti-badge.once { color: var(--a); background: rgba(193,127,240,.14); }
+.ti-badge.twice { color: var(--o); background: rgba(245,166,90,.14); }
+
+.ti-del {
+  background: none; border: none; color: var(--dim);
+  cursor: pointer; font-size: 1rem; padding: 2px 5px;
+  border-radius: 6px; transition: color var(--t), background var(--t);
+  flex-shrink: 0; line-height: 1;
+}
+.ti-del:hover { color: var(--err); background: rgba(224,112,112,.12); }
+
+.empty { text-align: center; padding: 40px 0; color: var(--dim); font-size: .9rem; line-height: 1.8; }
+
+.start-row { display: flex; justify-content: flex-end; }
+
+.quote {
+  font-size: .85rem; color: var(--dim); font-style: italic;
+  text-align: center; line-height: 1.75; margin-top: 28px;
+  padding: 0 8px; transition: opacity .6s ease;
+}
+.quote.fade-out { opacity: 0; }
+
+/* ── focus screen ── */
+.focus-wrap { display: flex; flex-direction: column; align-items: center; padding: 4px 0 0; }
+
+.prog-track { width: 100%; height: 3px; background: var(--b1); border-radius: 2px; margin-bottom: 52px; overflow: hidden; }
+.prog-fill  { height: 100%; background: linear-gradient(90deg, var(--a), var(--p)); border-radius: 2px; transition: width .5s ease; }
+
+.f-counter { font-size: .8rem; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 22px; text-align: center; }
+.f-task {
+  font-size: clamp(1.6rem, 5.5vw, 2.2rem); font-weight: normal; text-align: center;
+  line-height: 1.5; margin-bottom: 52px; min-height: 80px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.all-done { text-align: center; padding: 20px 0; }
+.all-done .emo { font-size: 3rem; display: block; margin-bottom: 16px; }
+.all-done h2 {
+  font-size: 1.4rem; font-weight: normal; margin-bottom: 8px;
+  background: linear-gradient(90deg, var(--g), var(--a));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.all-done p { color: var(--dim); font-size: .88rem; line-height: 1.7; margin-bottom: 28px; }
+
+/* ── summary screen ── */
+.sc-title { font-size: 1.4rem; font-weight: normal; margin-bottom: 6px; }
+.sc-sub   { color: var(--dim); font-size: .84rem; margin-bottom: 24px; }
+
+.stat-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 24px; }
+.stat-card {
+  background: var(--s1); border: 1px solid var(--b1);
+  border-radius: var(--r); padding: 16px 8px; text-align: center;
+}
+.stat-num {
+  font-size: 1.8rem; display: block; margin-bottom: 4px;
+  background: linear-gradient(135deg, var(--a), var(--p));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.stat-lbl { font-size: .68rem; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; }
+
+.sum-list { list-style: none; margin-bottom: 24px; }
+.sum-item { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--b1); }
+.sum-item:last-child { border-bottom: none; }
+.sum-icon { font-size: .9rem; min-width: 18px; text-align: center; color: var(--dim); flex-shrink: 0; }
+.sum-icon.done { color: var(--g); }
+.sum-text { flex: 1; font-size: .9rem; line-height: 1.4; }
+.sum-text.faded { color: var(--dim); }
+
+.sum-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.btn-carry {
+  background: none; border: 1px solid var(--b2); color: var(--a);
+  font-family: inherit; font-size: .75rem; padding: 4px 10px;
+  border-radius: 20px; cursor: pointer; transition: all var(--t); white-space: nowrap;
+}
+.btn-carry:hover { background: rgba(193,127,240,.15); }
+.btn-carry.active { background: rgba(193,127,240,.2); border-color: var(--a); }
+
+.btn-drop {
+  background: none; border: 1px solid var(--b1); color: var(--dim);
+  font-family: inherit; font-size: .75rem; padding: 4px 10px;
+  border-radius: 20px; cursor: pointer; transition: all var(--t); white-space: nowrap;
+}
+.btn-drop:hover { color: var(--o); border-color: var(--o); background: rgba(245,166,90,.1); }
+.btn-drop.active { color: var(--o); border-color: var(--o); background: rgba(245,166,90,.15); }
+
+.sum-section-label {
+  font-size: .72rem; color: var(--dim); text-transform: uppercase;
+  letter-spacing: .09em; margin: 20px 0 8px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--b1);
+}
+.sum-section-note {
+  font-size: .78rem; color: var(--dim); margin-bottom: 16px; line-height: 1.55;
+}
+
+/* ── analytics screen ── */
+.tabs {
+  display: flex; gap: 3px; margin-bottom: 22px;
+  background: var(--s1); border: 1px solid var(--b1);
+  border-radius: var(--r); padding: 3px;
+}
+.tab {
+  flex: 1; background: none; border: none; color: var(--dim);
+  font-family: inherit; font-size: .84rem; padding: 9px;
+  border-radius: 9px; cursor: pointer; transition: all var(--t);
+}
+.tab.active { background: linear-gradient(135deg, var(--a), var(--p)); color: #160a26; font-weight: bold; }
+
+.a-content { min-height: 240px; }
+.bars { display: flex; align-items: flex-end; gap: 5px; height: 120px; margin-bottom: 0; }
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+.bar { width: 100%; background: linear-gradient(180deg, var(--a), var(--p)); border-radius: 3px 3px 0 0; min-height: 2px; }
+.bar.empty { background: var(--b1); }
+.bar-lbl { font-size: .63rem; color: var(--dim); text-align: center; margin-top: 6px; }
+
+.no-data { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 180px; color: var(--dim); font-size: .9rem; gap: 10px; text-align: center; line-height: 1.7; }
+
+/* ── nav ── */
+nav {
+  width: 100%; max-width: 560px;
+  display: flex; justify-content: center; gap: 4px;
+  padding-top: 32px; border-top: 1px solid var(--b1); margin-top: 36px;
+}
+.nav {
+  background: none; border: none; color: var(--dim);
+  font-family: inherit; font-size: .76rem; letter-spacing: .1em;
+  text-transform: uppercase; padding: 8px 16px; border-radius: 8px;
+  cursor: pointer; transition: all var(--t);
+}
+.nav:hover  { color: var(--text); background: var(--s1); }
+.nav.active { color: var(--a); }
+
+/* ── toast ── */
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(64px);
+  background: var(--s2); border: 1px solid var(--b2);
+  color: var(--text); font-size: .84rem; padding: 10px 20px;
+  border-radius: 40px; opacity: 0; pointer-events: none; z-index: 99;
+  transition: transform .28s ease, opacity .28s ease; white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* ── anim ── */
+@keyframes fiu { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.fi { animation: fiu .22s ease forwards; }
+
+@media (max-width:400px) {
+  .stat-num { font-size: 1.5rem; }
+  .stat-card { padding: 12px 6px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">Zen Focus</span>
+  <span class="date-lbl" id="hDate"></span>
+</header>
+
+<main>
+
+<!-- PLANNING -->
+<section class="screen" id="s-plan">
+  <div class="ph">
+    <h1 id="greeting">Доброе утро.</h1>
+    <p>Что важно сделать сегодня? Расставьте задачи по приоритету — <br>первая будет первой.</p>
+  </div>
+
+  <div class="input-row">
+    <input class="txt" type="text" id="taskInput" placeholder="Добавить задачу..." maxlength="120"/>
+    <button class="btn" id="addBtn">+</button>
+  </div>
+  <div class="lock-note">🔒 После «Начать день» список будет зафиксирован</div>
+
+  <ul class="task-list" id="taskList"></ul>
+  <div class="empty" id="emptyMsg">Список пуст — добавьте хотя бы одну задачу.</div>
+
+  <div class="start-row">
+    <button class="btn-primary" id="startBtn" disabled>Начать день →</button>
+  </div>
+
+  <div class="quote" id="planQuote">
+    <span id="planQuoteText"></span>
+  </div>
+</section>
+
+<!-- FOCUS -->
+<section class="screen" id="s-focus">
+  <div class="focus-wrap">
+    <div class="prog-track"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+
+    <div id="focusMain">
+      <div class="f-counter" id="fCounter"></div>
+      <div class="f-task" id="fTask"></div>
+      <div style="display:flex;justify-content:center;margin-bottom:20px">
+        <button class="btn-done" id="doneBtn">Выполнено ✓</button>
+      </div>
+      <div style="display:flex;justify-content:center">
+        <button class="btn" id="endDayBtn" style="font-size:.8rem;color:var(--dim);border-color:var(--b1)">Завершить день →</button>
+      </div>
+    </div>
+
+    <div class="all-done" id="allDone" style="display:none">
+      <span class="emo">🌿</span>
+      <h2>Всё сделано.</h2>
+      <p>Вы справились со всеми задачами.<br>Это редкость — цените это.</p>
+      <button class="btn-primary" id="toSummaryBtn">Посмотреть итоги</button>
+    </div>
+  </div>
+</section>
+
+<!-- SUMMARY -->
+<section class="screen" id="s-summary">
+  <div class="sc-title">Итог дня</div>
+  <div class="sc-sub" id="sumDate"></div>
+
+  <div class="stat-row">
+    <div class="stat-card"><span class="stat-num" id="st-done">0</span><span class="stat-lbl">Сделано</span></div>
+    <div class="stat-card"><span class="stat-num" id="st-carry">0</span><span class="stat-lbl">Перенесено</span></div>
+    <div class="stat-card"><span class="stat-num" id="st-drop">0</span><span class="stat-lbl">Отпущено</span></div>
+  </div>
+
+  <ul class="sum-list" id="sumList"></ul>
+
+  <button class="btn-primary" id="newDayBtn">Начать новый день</button>
+  <div class="quote" style="cursor:default">
+    <span id="sumQuote"></span>
+  </div>
+</section>
+
+<!-- ANALYTICS -->
+<section class="screen" id="s-analytics">
+  <div class="sc-title" style="margin-bottom:20px">Аналитика</div>
+  <div class="tabs">
+    <button class="tab active" data-tab="week">Неделя</button>
+    <button class="tab" data-tab="month">Месяц</button>
+    <button class="tab" data-tab="all">Всё время</button>
+  </div>
+  <div class="a-content" id="aContent"></div>
+</section>
+
+</main>
+
+<nav>
+  <button class="nav active" data-s="today">Сегодня</button>
+  <button class="nav" data-s="analytics">Аналитика</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── storage ── */
+const S = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v)),
+};
+
+/* ── helpers ── */
+const uid    = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+const today  = () => new Date().toISOString().slice(0,10);
+const fmtD   = iso => new Date(iso+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+const esc    = s  => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const $ = id => document.getElementById(id);
+
+/* ── quotes ── */
+const QUOTES = [
+  'Тот, кто гонится за двумя зайцами, не поймает ни одного.',
+  'Простота — это высшая степень изощрённости. — Леонардо да Винчи',
+  'Сосредоточься на одном. Остальное подождёт.',
+  'Не начинайте новый огонь, пока не погас старый.',
+  'Делай одно дело так хорошо, чтобы не хотелось делать ничего другого. — Уолт Дисней',
+  'Лучше меньше, да лучше.',
+  'Если задача не сделана три дня — возможно, она просто не нужна. И это нормально.',
+  'Скорость — это медленность в долгосрочной перспективе.',
+  'Завершённое важнее большого. — дзен',
+];
+let qi = Math.floor(Math.random() * QUOTES.length);
+
+/* ── state ── */
+let st = S.get('zf2') || { mode:'planning', date:today(), tasks:[], history:[] };
+const save = () => S.set('zf2', st);
+
+/* ── rollover ── */
+function rollover() {
+  if (st.date === today()) return;
+  const prev = st.date;
+  const done = st.tasks.filter(t => t.done);
+  const rem  = st.tasks.filter(t => !t.done);
+  const carry=[], drop=[];
+  rem.forEach(t => {
+    const c = (t.carry||0)+1;
+    t.carry = c;
+    c >= 3 ? drop.push(t) : carry.push(t);
+  });
+  pushHist(prev, done, carry, drop);
+  st.tasks = carry;
+  st.mode  = 'planning';
+  st.date  = today();
+  save();
+  if (drop.length) toast(`${drop.length} задач отпущено 🌿`);
+}
+
+function pushHist(date, done, carry, drop) {
+  st.history = (st.history||[]).filter(h => h.date !== date);
+  st.history.push({
+    date,
+    done:  done.map(t=>({id:t.id,text:t.text})),
+    carry: carry.map(t=>({id:t.id,text:t.text})),
+    drop:  drop.map(t=>({id:t.id,text:t.text})),
+  });
+  st.history.sort((a,b)=>a.date.localeCompare(b.date));
+  if (st.history.length > 90) st.history = st.history.slice(-90);
+}
+
+/* ── add/delete ── */
+function addTask() {
+  const inp = $('taskInput');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  st.tasks.push({ id:uid(), text:txt, carry:0, done:null });
+  inp.value = '';
+  inp.focus();
+  save();
+  renderList();
+}
+
+function delTask(id) {
+  st.tasks = st.tasks.filter(t => t.id !== id);
+  save();
+  renderList();
+}
+
+/* ── inline edit ── */
+function startEdit(id, li) {
+  if (li.querySelector('.ti-edit-input')) return;
+  const task = st.tasks.find(t => t.id === id);
+  if (!task) return;
+
+  const span = li.querySelector('.ti-text');
+  const inp  = document.createElement('input');
+  inp.type = 'text';
+  inp.className = 'ti-edit-input';
+  inp.value = task.text;
+  inp.maxLength = 120;
+  span.replaceWith(inp);
+  inp.focus();
+  inp.select();
+
+  let committed = false;
+
+  function commit() {
+    if (committed) return;
+    committed = true;
+    const val = inp.value.trim();
+    if (val) { task.text = val; save(); }
+    renderList();
+  }
+
+  inp.addEventListener('blur', commit);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  { e.preventDefault(); commit(); }
+    if (e.key === 'Escape') { committed = true; renderList(); }
+  });
+}
+
+/* ── drag & drop ── */
+let dragId = null;
+
+function initDrag(li, id) {
+  li.draggable = true;
+
+  li.addEventListener('dragstart', e => {
+    dragId = id;
+    e.dataTransfer.effectAllowed = 'move';
+    setTimeout(() => li.classList.add('dragging'), 0);
+  });
+
+  li.addEventListener('dragend', () => {
+    dragId = null;
+    document.querySelectorAll('.ti').forEach(el => el.classList.remove('dragging','over'));
+  });
+
+  li.addEventListener('dragover', e => {
+    e.preventDefault();
+    if (id === dragId) return;
+    document.querySelectorAll('.ti').forEach(el => el.classList.remove('over'));
+    li.classList.add('over');
+  });
+
+  li.addEventListener('dragleave', e => {
+    if (!li.contains(e.relatedTarget)) li.classList.remove('over');
+  });
+
+  li.addEventListener('drop', e => {
+    e.preventDefault();
+    if (!dragId || dragId === id) return;
+    const fi = st.tasks.findIndex(t => t.id === dragId);
+    const ti = st.tasks.findIndex(t => t.id === id);
+    if (fi < 0 || ti < 0) return;
+    const [moved] = st.tasks.splice(fi, 1);
+    st.tasks.splice(ti, 0, moved);
+    save();
+    renderList();
+  });
+}
+
+/* ── render list ── */
+function renderList() {
+  const list = $('taskList');
+  const empty = $('emptyMsg');
+  const btn   = $('startBtn');
+
+  list.innerHTML = '';
+  const tasks = st.tasks;
+
+  empty.style.display = tasks.length ? 'none' : 'block';
+  btn.disabled = tasks.length === 0;
+
+  tasks.forEach((t, i) => {
+    const li = document.createElement('li');
+    li.className = 'ti fi';
+    li.dataset.id = t.id;
+
+    let badge = '';
+    if (t.carry === 1) badge = '<span class="ti-badge once">↻ перенесена</span>';
+    if (t.carry >= 2)  badge = '<span class="ti-badge twice">↻ дважды</span>';
+
+    li.innerHTML = `
+      <span class="ti-handle">⠿</span>
+      <span class="ti-num">${i+1}</span>
+      <span class="ti-text" title="Нажмите для редактирования">${esc(t.text)}</span>
+      ${badge}
+      <button class="ti-del" title="Удалить">×</button>
+    `;
+
+    li.querySelector('.ti-text').addEventListener('click', () => startEdit(t.id, li));
+    li.querySelector('.ti-del').addEventListener('click', e => { e.stopPropagation(); delTask(t.id); });
+    initDrag(li, t.id);
+    list.appendChild(li);
+  });
+}
+
+/* ── render focus ── */
+function renderFocus() {
+  const rem   = st.tasks.filter(t => !t.done);
+  const total = st.tasks.length;
+  const done  = total - rem.length;
+
+  $('progFill').style.width = total ? `${done/total*100}%` : '0%';
+
+  if (rem.length === 0) {
+    $('focusMain').style.display = 'none';
+    $('allDone').style.display   = 'block';
+  } else {
+    $('focusMain').style.display = 'block';
+    $('allDone').style.display   = 'none';
+    $('fTask').textContent    = rem[0].text;
+    $('fCounter').textContent = `Задача ${done+1} из ${total}`;
+  }
+}
+
+/* ── render summary ── */
+function renderSummary() {
+  const done = st.tasks.filter(t => t.done);
+  const rem  = st.tasks.filter(t => !t.done);
+
+  // pending decisions: default — tasks with carry<2 → carry, carry>=2 → drop
+  rem.forEach(t => {
+    if (t.decision === undefined) {
+      t.decision = (t.carry||0) >= 2 ? 'drop' : 'carry';
+    }
+  });
+
+  const carryCount = rem.filter(t => t.decision === 'carry').length;
+  const dropCount  = rem.filter(t => t.decision === 'drop').length;
+
+  $('sumDate').textContent  = fmtD(st.date);
+  $('st-done').textContent  = done.length;
+  $('st-carry').textContent = carryCount;
+  $('st-drop').textContent  = dropCount;
+
+  const list = $('sumList');
+  list.innerHTML = '';
+
+  if (done.length) {
+    const lbl = document.createElement('div');
+    lbl.className = 'sum-section-label';
+    lbl.textContent = 'Выполнено';
+    list.appendChild(lbl);
+    done.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'sum-item';
+      li.innerHTML = `<span class="sum-icon done">✓</span><span class="sum-text">${esc(t.text)}</span>`;
+      list.appendChild(li);
+    });
+  }
+
+  if (rem.length) {
+    const lbl = document.createElement('div');
+    lbl.className = 'sum-section-label';
+    lbl.textContent = 'Незавершённые';
+    list.appendChild(lbl);
+
+    const note = document.createElement('div');
+    note.className = 'sum-section-note';
+    note.textContent = 'Выберите, что сделать с каждой задачей. Перенесённые появятся завтра. После трёх переносов задача отпускается автоматически.';
+    list.appendChild(note);
+
+    rem.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'sum-item';
+      li.dataset.id = t.id;
+
+      const isCarry = t.decision === 'carry';
+      li.innerHTML = `
+        <span class="sum-icon">○</span>
+        <span class="sum-text faded">${esc(t.text)}</span>
+        <div class="sum-actions">
+          <button class="btn-carry ${isCarry?'active':''}" data-id="${t.id}">↻ Перенести</button>
+          <button class="btn-drop ${!isCarry?'active':''}" data-id="${t.id}">✕ Отпустить</button>
+        </div>
+      `;
+
+      li.querySelector('.btn-carry').addEventListener('click', () => {
+        t.decision = 'carry';
+        renderSummary();
+      });
+      li.querySelector('.btn-drop').addEventListener('click', () => {
+        t.decision = 'drop';
+        renderSummary();
+      });
+
+      list.appendChild(li);
+    });
+  }
+
+  $('sumQuote').textContent = QUOTES[qi];
+}
+
+/* ── render analytics ── */
+let curTab = 'week';
+
+function renderAnalytics() {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === curTab));
+
+  const hist = st.history || [];
+  const now  = new Date();
+  let rows   = [];
+
+  if (curTab === 'week') {
+    for (let i=6; i>=0; i--) {
+      const d   = new Date(now); d.setDate(d.getDate()-i);
+      const iso = d.toISOString().slice(0,10);
+      const h   = hist.find(x=>x.date===iso);
+      rows.push({ lbl: d.toLocaleDateString('ru-RU',{weekday:'short'}), done: h?h.done.length:0, total: h?(h.done.length+h.carry.length+h.drop.length):0, has:!!h });
+    }
+  } else if (curTab === 'month') {
+    for (let i=29; i>=0; i--) {
+      const d   = new Date(now); d.setDate(d.getDate()-i);
+      const iso = d.toISOString().slice(0,10);
+      const h   = hist.find(x=>x.date===iso);
+      rows.push({ lbl: i%7===0?String(d.getDate()):'', done: h?h.done.length:0, total: h?(h.done.length+h.carry.length+h.drop.length):0, has:!!h });
+    }
+  } else {
+    if (!hist.length) { $('aContent').innerHTML='<div class="no-data">📭<br>Данных пока нет.</div>'; return; }
+    const wk = {};
+    hist.forEach(h => {
+      const d = new Date(h.date+'T12:00:00'), m = new Date(d);
+      m.setDate(d.getDate()-((d.getDay()+6)%7));
+      const k = m.toISOString().slice(0,10);
+      if (!wk[k]) wk[k]={done:0,total:0};
+      wk[k].done  += h.done.length;
+      wk[k].total += h.done.length+h.carry.length+h.drop.length;
+    });
+    Object.keys(wk).sort().forEach(k => {
+      const d = new Date(k+'T12:00:00');
+      rows.push({ lbl: d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'}), done:wk[k].done, total:wk[k].total, has:true });
+    });
+  }
+
+  const hasAny = rows.some(r=>r.has);
+  if (!hasAny) { $('aContent').innerHTML='<div class="no-data">📭<br>Данных пока нет.</div>'; return; }
+
+  const maxV  = Math.max(...rows.map(r=>r.done), 1);
+  const tDone = rows.reduce((s,r)=>s+r.done, 0);
+  const tAll  = rows.reduce((s,r)=>s+r.total, 0);
+  const pct   = tAll ? Math.round(tDone/tAll*100) : 0;
+
+  const bars = rows.map(r => {
+    const h   = r.has && r.done>0 ? Math.max(4, Math.round(r.done/maxV*110)) : 0;
+    return `<div class="bar-col"><div class="bar ${r.done>0?'':'empty'}" style="height:${h}px"></div></div>`;
+  }).join('');
+  const lbls = rows.map(r => `<div class="bar-col"><div class="bar-lbl">${r.lbl}</div></div>`).join('');
+
+  $('aContent').innerHTML = `
+    <div style="display:flex;gap:10px;margin-bottom:20px">
+      <div class="stat-card" style="flex:1"><span class="stat-num">${tDone}</span><span class="stat-lbl">Задач выполнено</span></div>
+      <div class="stat-card" style="flex:1"><span class="stat-num">${pct}%</span><span class="stat-lbl">Выполнено</span></div>
+    </div>
+    <div class="bars">${bars}</div>
+    <div style="display:flex;gap:5px;margin-top:0">${lbls}</div>
+  `;
+}
+
+/* ── screen router ── */
+function show(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav').forEach(b => b.classList.remove('active'));
+
+  const ids = { planning:'s-plan', focus:'s-focus', summary:'s-summary', analytics:'s-analytics' };
+  document.getElementById(ids[name] || 's-plan').classList.add('active');
+
+  const navTgt = (name==='focus'||name==='summary'||name==='planning') ? 'today' : name;
+  document.querySelector(`.nav[data-s="${navTgt}"]`)?.classList.add('active');
+
+  if      (name==='planning')  renderList();
+  else if (name==='focus')     renderFocus();
+  else if (name==='summary')   renderSummary();
+  else if (name==='analytics') renderAnalytics();
+}
+
+/* ── actions ── */
+function startDay() {
+  if (!st.tasks.length) return;
+  st.mode = 'focus'; save(); show('focus');
+}
+
+function markDone() {
+  const rem = st.tasks.filter(t => !t.done);
+  if (!rem.length) return;
+  rem[0].done = today(); save();
+  const btn = $('doneBtn');
+  btn.disabled = true;
+  setTimeout(() => { btn.disabled = false; renderFocus(); }, 320);
+}
+
+function endDay() { st.mode='summary'; save(); show('summary'); }
+
+function newDay() {
+  const date  = st.date;
+  const done  = st.tasks.filter(t => t.done);
+  const rem   = st.tasks.filter(t => !t.done);
+  const carry = rem.filter(t => t.decision !== 'drop');
+  const drop  = rem.filter(t => t.decision === 'drop');
+
+  carry.forEach(t => { t.carry = (t.carry||0)+1; delete t.decision; });
+  drop.forEach(t  => { delete t.decision; });
+
+  pushHist(date, done, carry, drop);
+  st.tasks = carry; st.mode = 'planning'; st.date = today(); save();
+  show('planning');
+  if (drop.length) toast(`${drop.length} задач отпущено 🌿`);
+}
+
+/* ── toast ── */
+let toastT;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+/* ── bind ── */
+$('addBtn').addEventListener('click', addTask);
+$('taskInput').addEventListener('keydown', e => { if (e.key==='Enter') { e.preventDefault(); addTask(); } });
+$('startBtn').addEventListener('click', startDay);
+$('doneBtn').addEventListener('click', markDone);
+$('toSummaryBtn').addEventListener('click', endDay);
+$('endDayBtn').addEventListener('click', endDay);
+$('newDayBtn').addEventListener('click', newDay);
+
+document.querySelectorAll('.nav').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const s = btn.dataset.s;
+    if (s==='today') show(st.mode==='focus'?'focus': st.mode==='summary'?'summary':'planning');
+    else show(s);
+  });
+});
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => { curTab = btn.dataset.tab; renderAnalytics(); });
+});
+
+/* auto-rotate quote every 8 seconds */
+function rotateQuote() {
+  const el = $('planQuote');
+  el.classList.add('fade-out');
+  setTimeout(() => {
+    qi = (qi + 1) % QUOTES.length;
+    $('planQuoteText').textContent = QUOTES[qi];
+    el.classList.remove('fade-out');
+  }, 600);
+}
+setInterval(rotateQuote, 8000);
+
+/* ── init ── */
+const hr = new Date().getHours();
+$('greeting').textContent = hr<12 ? 'Доброе утро.' : hr<17 ? 'Добрый день.' : 'Добрый вечер.';
+$('hDate').textContent = new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+$('planQuoteText').textContent = QUOTES[qi];
+
+rollover();
+show(st.mode==='focus'?'focus': st.mode==='summary'?'summary':'planning');
+</script>
+</body>
+</html>
